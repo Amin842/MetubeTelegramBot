@@ -1,4 +1,6 @@
 # Licença Não Comercial PolyForm 1.0.0
+Esta é uma tradução não oficial para facilitar a compreensão.
+Em caso de divergência, prevalece a licença original em inglês.
 
 [https://polyformproject.org/licenses/noncommercial/1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)
 
