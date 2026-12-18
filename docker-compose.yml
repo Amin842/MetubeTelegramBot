@@ -1,0 +1,52 @@
+services:
+  telegram-bot:
+    build: .
+    container_name: metube-telegram-bot
+    user: "${DOWNLOAD_UID:-1000}:${DOWNLOAD_GID:-1000}"
+    restart: unless-stopped
+    init: true
+    command: ["python", "bot.py"]
+    env_file:
+      - .env
+    environment:
+      METUBE_URL: ${METUBE_URL:-http://host.docker.internal:8081}
+      PUBLIC_DOWNLOAD_BASE_URL: ${PUBLIC_DOWNLOAD_BASE_URL:?Configure a URL pública do Funnel no arquivo .env}
+      DOWNLOAD_LINK_SECRET: ${DOWNLOAD_LINK_SECRET:?Configure DOWNLOAD_LINK_SECRET no arquivo .env}
+      DOWNLOAD_DIR: /downloads
+      CLEANUP_AFTER_DAYS: ${CLEANUP_AFTER_DAYS:-30}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "${METUBE_DOWNLOADS_HOST_PATH:?Configure METUBE_DOWNLOADS_HOST_PATH no arquivo .env}:/downloads:rw"
+      - "./data:/app/data:rw"
+    networks:
+      - default
+      - umbrel_main_network
+
+  download-server:
+    build: .
+    container_name: metube-download-server
+    restart: unless-stopped
+    init: true
+    command: ["python", "file_server.py"]
+    environment:
+      DOWNLOAD_DIR: /downloads
+      HTTP_HOST: 0.0.0.0
+      HTTP_CONTAINER_PORT: 8080
+      DOWNLOAD_LINK_SECRET: ${DOWNLOAD_LINK_SECRET:?Configure DOWNLOAD_LINK_SECRET no arquivo .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - "${METUBE_DOWNLOADS_HOST_PATH:?Configure METUBE_DOWNLOADS_HOST_PATH no arquivo .env}:/downloads:ro"
+    ports:
+      - "127.0.0.1:${DOWNLOAD_HTTP_PORT:-8090}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; req=urllib.request.Request('http://127.0.0.1:8080/healthz', headers={'X-Download-Health-Token': os.environ['DOWNLOAD_LINK_SECRET']}); urllib.request.urlopen(req, timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  umbrel_main_network:
+    external: true
+
